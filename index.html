@@ -142,6 +142,12 @@ main{max-width:var(--maxw,1280px);margin:0 auto;padding:16px clamp(16px,4vw,48px
 .cover:hover{transform:translateY(-3px)}
 .cover{transition:transform .15s}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
+/* Settings → Cover thumbnails: whole image, packed together with no empty space */
+html[data-covers="full"] .grid{display:block;columns:auto 148px;column-gap:22px}
+html[data-covers="full"] .item{break-inside:avoid;margin-bottom:28px}
+html[data-covers="full"] .cover{aspect-ratio:auto}
+html[data-covers="full"] .cover img{height:auto;object-fit:contain}
+html[data-covers="full"] .cover img:not([src]){aspect-ratio:2/3}
 .bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.35)}
 .bar i{display:block;height:100%;background:var(--accent)}
 .name{font:600 15px/1.3 var(--serif);margin:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -243,7 +249,7 @@ html[data-layout="wide"] .booru-grid{grid-template-columns:repeat(auto-fill,minm
     <input id="linkPicker" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="exportBtn" type="button">Export library</button>
     <label class="btn ghost" id="backupBtn" tabindex="0">Import backup<input id="backupPicker" type="file" accept=".json,application/json" hidden></label>
-    <button class="btn ghost" id="adminBtn" type="button">Admin mode: off</button><button class="btn ghost" id="adminOpenBtn" type="button" hidden title="Open a manga folder with write access (hold Shift to pick a different folder)">Admin: open folder</button>
+    <button class="btn ghost" id="driveBtn" type="button" title="Link a shared Google Drive folder">Google Drive</button><button class="btn ghost" id="srvMangaBtn" type="button" hidden title="Link your manga folder from the PC server">Server: link manga</button><button class="btn ghost" id="adminBtn" type="button">Admin mode: off</button><button class="btn ghost" id="adminOpenBtn" type="button" hidden title="Open a manga folder with write access (hold Shift to pick a different folder)">Admin: open folder</button>
     <button class="btn ghost danger" id="wipeBtn" type="button">Delete all saved data</button>
     <label class="btn" id="importBtn" tabindex="0">Import manga folders<input id="picker" type="file" webkitdirectory directory multiple hidden></label>
   </div>
@@ -261,6 +267,15 @@ html[data-layout="wide"] .booru-grid{grid-template-columns:repeat(auto-fill,minm
   <p>Type the location of the folder you normally pick (for example D:\Manga or /home/me/Manga). After that, the Auto-link button reconnects it with one press and no file explorer. This works when this page is opened as a local file (file://), using the file list saved the last time you picked the folder. Leave it blank if this HTML file sits next to the folder.</p>
   <input class="inp" id="autoPath" type="text" placeholder="D:\Manga" aria-label="Folder path" style="width:100%;margin-bottom:10px">
   <div class="fbtns"><button class="btn small" id="autoGo" type="button">Save and link</button></div>
+</dialog>
+<dialog id="driveDlg" class="dlg">
+  <h2>Google Drive folders</h2>
+  <p>Paste the link of a folder shared as “Anyone with the link”. Pages are streamed from Drive; nothing is copied into this browser. Listing a folder needs a free Google API key (Google Cloud Console → enable “Google Drive API” → Credentials → API key; restrict it to this site’s address). The key is kept only in this browser.</p>
+  <input class="inp" id="driveKey" type="password" placeholder="Google API key" autocomplete="off" aria-label="Google API key">
+  <input class="inp" id="driveLink" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off" aria-label="Drive folder link" style="margin-top:8px">
+  <div class="fbtns" style="align-items:center"><label for="driveRole">Use as</label><select class="inp" id="driveRole" style="width:auto"><option value="manga">Manga library</option><option value="booru">Booru media</option></select></div>
+  <div class="fbtns"><button class="btn small" id="driveGo" type="button">Link folder</button><button class="btn ghost small" id="driveClose" type="button">Close</button></div>
+  <div id="driveSaved"></div>
 </dialog>
 <dialog id="adminDlg" class="dlg">
   <h2>Admin mode</h2>
@@ -284,11 +299,13 @@ html[data-layout="wide"] .booru-grid{grid-template-columns:repeat(auto-fill,minm
     <option value="series">Series</option>
   </select>
 </div>
+<nav class="pager bpager" id="shelfPagerTop" aria-label="Library pages"></nav>
 <main><div id="shelf"></div></main>
+<nav class="pager bpager" id="shelfPagerBottom" aria-label="Library pages"></nav>
 </div>
 <section id="booruView" hidden>
   <header class="top"><div><h1>Booru Gallery</h1><p class="sub" id="booruCount">Choose a folder of images, GIFs and videos</p></div>
-    <div class="actions"><button class="btn ghost" id="booruBack" type="button">← Manga Library</button><button class="btn ghost" id="booruSettings" type="button">Settings</button><button class="btn ghost" id="booruAdmin" type="button">Admin mode: off</button><button class="btn ghost" id="booruAdminOpen" type="button" hidden title="Open a media folder with write access (hold Shift to pick a different folder)">Admin: open folder</button><button class="btn" id="booruChoose" type="button">Choose media folder</button><input id="booruPicker" type="file" webkitdirectory directory multiple hidden></div>
+    <div class="actions"><button class="btn ghost" id="booruBack" type="button">← Manga Library</button><button class="btn ghost" id="booruSettings" type="button">Settings</button><button class="btn ghost" id="driveBtn2" type="button" title="Link a shared Google Drive folder">Google Drive</button><button class="btn ghost" id="srvBooruBtn" type="button" hidden title="Open your media folder from the PC server">Server: open media</button><button class="btn ghost" id="booruAdmin" type="button">Admin mode: off</button><button class="btn ghost" id="booruAdminOpen" type="button" hidden title="Open a media folder with write access (hold Shift to pick a different folder)">Admin: open folder</button><button class="btn" id="booruChoose" type="button">Choose media folder</button><input id="booruPicker" type="file" webkitdirectory directory multiple hidden></div>
   </header>
   <div class="toolbar"><input class="inp" id="booruSearch" type="search" placeholder="Search filename, tags, artist, series, characters…" aria-label="Search gallery">
     <select class="inp" id="booruType" aria-label="Media type"><option value="all">All media</option><option value="image">Images</option><option value="gif">GIFs</option><option value="video">Videos</option></select>
@@ -358,6 +375,12 @@ html[data-layout="wide"] .booru-grid{grid-template-columns:repeat(auto-fill,minm
   <p>Only this many items are loaded on each page of the Booru Gallery. Lower numbers use less memory and keep large folders smooth (1–500).</p>
   <div class="fbtns" style="align-items:center;margin:0 0 8px"><label for="booruPer">Items per page</label><input class="inp" id="booruPer" type="number" min="1" max="500" step="1" style="width:100px"></div>
   <label style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="checkbox" id="booruHover"> Play video previews when hovering</label>
+  <h3>Library pages</h3>
+  <p>Only this many manga are shown (and have their covers loaded) at a time. Lower numbers are lighter on memory and faster to open (1–500).</p>
+  <div class="fbtns" style="align-items:center;margin:0 0 8px"><label for="shelfPerInp">Manga per page</label><input class="inp" id="shelfPerInp" type="number" min="1" max="500" step="1" style="width:100px"></div>
+  <h3>Cover thumbnails</h3>
+  <p>Show each cover as a whole instead of cropping it to a fixed shape. Covers are packed together so there is no empty space between them (they read down each column).</p>
+  <select class="inp" id="coverSel" aria-label="Cover thumbnails"><option value="crop">Cropped to the same shape</option><option value="full">Whole image, packed together</option></select>
   <h3>Page width</h3>
   <p>“Stay as it is” keeps the centred, fixed-width layout. “Stretch” uses the whole browser window, which suits wide screens such as 3440 × 1440.</p>
   <select class="inp" id="layoutSel" aria-label="Page width"><option value="fixed">Stay as it is (fixed width)</option><option value="wide">Stretch with the browser window</option></select>
@@ -414,6 +437,158 @@ const dbp = new Promise((res, rej) => {
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 });
+/* ── PC server mode: files stay on the PC and are streamed by URL ── */
+const _cou = URL.createObjectURL.bind(URL), _rou = URL.revokeObjectURL.bind(URL);
+URL.createObjectURL = b => (b && b.remoteUrl) ? b.remoteUrl : _cou(b);
+URL.revokeObjectURL = u => { if (typeof u === "string" && u.startsWith("blob:")) _rou(u); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let _lastBusy = 0;
+const busyToast = () => { if (Date.now() - _lastBusy > 6000) { _lastBusy = Date.now(); toast("The server is busy (too many requests) — retrying…"); } };
+// Download a file, waiting and trying again when Google (or the server) answers "too many requests" or the connection drops.
+async function fetchBlobRetry(url, tries = 5) {
+  let delay = 1000;
+  for (let k = 0; k < tries; k++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await r.blob();
+      if (![403, 408, 429, 500, 502, 503, 504].includes(r.status)) throw new Error("HTTP " + r.status);
+    } catch (e) { if (e.message && /^HTTP/.test(e.message)) throw e; }   // a dropped connection ("NetworkError") is retried
+    if (k === tries - 1) break;
+    busyToast(); await sleep(delay); delay = Math.min(delay * 2, 12000);
+  }
+  throw new Error("Network error: too many requests. Wait a minute and try again.");
+}
+let _act = 0; const _q = [];
+const limited = fn => new Promise((res, rej) => {   // at most 4 downloads at once so page loads never queue behind a flood of requests
+  const run = async () => { _act++; try { res(await fn()); } catch (e) { rej(e); } finally { _act--; if (_q.length) _q.shift()(); } };
+  _act < 3 ? run() : _q.push(run);
+});
+const real = async b => (b && b.remoteUrl && String(b.type).startsWith("image/")) ? await limited(() => fetchBlobRetry(b.remoteUrl)) : b;   // images that must be stored or decoded need real bytes
+let SERVER = null, serverPw = "";
+function mkRemote(root, p, size, mtime) {
+  const name = p.split("/").pop(), url = "/f/" + root + "/" + p.split("/").slice(1).map(encodeURIComponent).join("/");
+  const f = {name, size, lastModified:mtime, webkitRelativePath:p, remoteUrl:url, server:{root, path:p}};
+  f.slice = (s, e, t) => { const b = new Blob([], {type:t || ""}); b.remoteUrl = url; return b; };
+  return f;
+}
+async function srvPost(what, body) {
+  const r = await fetch("/api/" + what, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({...body, password:serverPw})});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ("Server error " + r.status)); return j;
+}
+async function srvFiles(root) {
+  toast("Reading the PC folder…");
+  const r = await fetch("/api/list/" + root, {cache:"no-store"}); if (!r.ok) throw new Error("Server error " + r.status);
+  return (await r.json()).files.map(([p, size, mtime]) => mkRemote(root, p, size, mtime));
+}
+/* ── Google Drive: a shared folder is listed with the Drive API; files stream by URL ── */
+const DRIVE = "https://www.googleapis.com/drive/v3/files";
+const driveKey = () => { try { return localStorage.getItem("manga-drive-key") || ""; } catch (_) { return ""; } };
+const driveSaved = () => { try { return JSON.parse(localStorage.getItem("manga-drive-links") || "[]"); } catch (_) { return []; } };
+const driveId = s => { const m = String(s).match(/\/folders\/([\w-]{10,})/) || String(s).match(/[?&]id=([\w-]{10,})/) || String(s).trim().match(/^([\w-]{20,})$/); return m ? m[1] : ""; };
+async function driveGet(url) {
+  let delay = 1000;
+  for (let k = 0; k < 6; k++) {
+    let r;
+    try { r = await fetch(url); }
+    catch (_) { if (k === 5) throw new Error("Network error: Google Drive isn’t answering (too many requests, a blocked key, or an ad blocker). Wait a minute and try again."); busyToast(); await sleep(delay); delay = Math.min(delay * 2, 12000); continue; }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) return j;
+    const reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || "";
+    if ((r.status === 429 || r.status >= 500 || /rateLimit|quota/i.test(reason)) && k < 5) { busyToast(); await sleep(delay); delay = Math.min(delay * 2, 12000); continue; }
+    throw new Error(j.error && j.error.message ? j.error.message : "Google Drive error " + r.status);
+  }
+}
+function mkDrive(path, size, mtime, id, key) {
+  const name = path.split("/").pop(), f = {name, size, lastModified:mtime, webkitRelativePath:path, drive:{id}};
+  f.remoteUrl = DRIVE + "/" + id + "?alt=media&key=" + key;
+  if (!isVideo(f)) f.thumbUrl = "https://drive.google.com/thumbnail?id=" + id + "&sz=w320";   // Drive's own small preview: no full-size download for a thumbnail
+  f.slice = (s, e, t) => { const b = new Blob([], {type:t || ""}); b.remoteUrl = f.remoteUrl; return b; };
+  return f;
+}
+async function driveFiles(id, key) {
+  const root = await driveGet(DRIVE + "/" + id + "?fields=name&supportsAllDrives=true&key=" + key);
+  const top = root.name.replace(/[\/\\]/g, "_"), out = [], queue = [[id, top]];
+  const walk = async ([fid, path]) => {
+    let tok = "";
+    do {
+      const q = encodeURIComponent("'" + fid + "' in parents and trashed=false");
+      const j = await driveGet(DRIVE + "?q=" + q + "&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=nextPageToken,files(id,name,mimeType,size,modifiedTime)&key=" + key + (tok ? "&pageToken=" + tok : ""));
+      for (const x of j.files || []) {
+        const nm = x.name.replace(/[\/\\]/g, "_");
+        if (x.mimeType === "application/vnd.google-apps.folder") queue.push([x.id, path + "/" + nm]);
+        else if (MIME[extOf(nm)]) {
+          out.push(mkDrive(path + "/" + nm, Number(x.size) || 0, Date.parse(x.modifiedTime) || 0, x.id, key));
+        }
+      }
+      tok = j.nextPageToken || "";
+    } while (tok);
+  };
+  let active = 0, err = null;
+  await new Promise(res => {   // up to 6 folders at a time
+    const pump = () => {
+      if (err || (!queue.length && !active)) return res();
+      while (active < 3 && queue.length) { active++; walk(queue.shift()).catch(e => { err = e; }).finally(() => { active--; toast("Reading Google Drive… " + out.length + " files"); pump(); }); }
+    };
+    pump();
+  });
+  if (err) throw err;
+  return out;
+}
+async function driveConnect(role, link, quiet) {
+  const id = driveId(link), key = driveKey();
+  if (!key) { if (!quiet) toast("Add your Google API key first."); return false; }
+  if (!id) { toast("That doesn’t look like a Google Drive folder link."); return false; }
+  try {
+    toast("Reading Google Drive…");
+    const ck = "manga-drive-cache:" + id; let files = null;
+    if (quiet) try { const c = JSON.parse(localStorage.getItem(ck)); if (c && Date.now() - c.t < 3600000) files = c.files.map(([p, s, m, i]) => mkDrive(p, s, m, i, key)); } catch (_) {}   // reopening the page reuses the listing for an hour
+    if (!files) {
+      files = await driveFiles(id, key);
+      try { localStorage.setItem(ck, JSON.stringify({t:Date.now(), files:files.map(x => [x.webkitRelativePath, x.size, x.lastModified, x.drive.id])})); } catch (_) {}
+    }
+    if (!files.length) { toast("No supported images or videos found in that Drive folder (is it shared with “Anyone with the link”?)."); return false; }
+    if (role === "manga") await linkFolderFiles(files); else await loadBooruFiles(files);
+    return true;
+  } catch (err) { console.error(err); toast("Google Drive: " + (err.message || err)); return false; }
+}
+function renderDriveSaved() {
+  const box = $("#driveSaved"); box.replaceChildren();
+  driveSaved().forEach((s, i) => box.append(h("div", {class:"fbtns", style:"align-items:center"},
+    h("span", {style:"flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title:s.link}, (s.role === "manga" ? "Manga: " : "Media: ") + s.link),
+    h("button", {class:"btn ghost small", type:"button", onclick:async () => { $("#driveDlg").close(); await driveConnect(s.role, s.link); }}, "Connect"),
+    h("button", {class:"btn ghost small", type:"button", onclick:() => { const a = driveSaved(); a.splice(i, 1); localStorage.setItem("manga-drive-links", JSON.stringify(a)); renderDriveSaved(); }}, "Remove"))));
+}
+for (const id of ["driveBtn", "driveBtn2"]) $("#" + id).addEventListener("click", () => {
+  $("#driveKey").value = driveKey(); $("#driveRole").value = id === "driveBtn2" ? "booru" : "manga"; renderDriveSaved(); $("#driveDlg").showModal();
+});
+$("#driveClose").addEventListener("click", () => $("#driveDlg").close());
+$("#driveGo").addEventListener("click", async () => {
+  const key = $("#driveKey").value.trim(), link = $("#driveLink").value.trim(), role = $("#driveRole").value;
+  try { localStorage.setItem("manga-drive-key", key); } catch (_) {}
+  if (!link) { toast("Paste a Drive folder link."); return; }
+  $("#driveDlg").close();
+  if (await driveConnect(role, link)) {
+    const a = driveSaved().filter(s => s.role !== role || s.link !== link); a.push({role, link});
+    try { localStorage.setItem("manga-drive-links", JSON.stringify(a)); } catch (_) {}
+  }
+});
+async function reconnectDrive() {
+  const s = driveSaved().filter(x => x.role === "manga");
+  if (!s.length || !driveKey()) { toast("Open Google Drive and link the folder again."); $("#driveBtn").click(); return; }
+  for (const x of s) await driveConnect("manga", x.link);
+}
+async function relinkAny(m) {
+  if (m && m.remote === "drive") return reconnectDrive();
+  if (m && m.remote === "server") return srvConnect("manga");
+  $("#linkPicker").click();
+}
+async function srvConnect(root, quiet) {
+  try {
+    const files = await srvFiles(root);
+    if (!files.length) { if (!quiet) toast("No supported images or videos found in that PC folder."); return; }
+    if (root === "manga") await linkFolderFiles(files); else await loadBooruFiles(files);
+  } catch (err) { console.error(err); toast("Could not read the PC server: " + (err.message || err)); }
+}
 const wrap = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
 const done = t => new Promise((res, rej) => { t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
 try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) {}
@@ -497,7 +672,7 @@ function normBase(v) {
   return v.endsWith("/") ? v : v + "/";
 }
 const pathBad = new Set();   // manga whose saved path was checked and not found
-const pathReady = m => !!(m && m.linkedFolder && Array.isArray(m.pagePaths) && m.pagePaths.length && location.protocol === "file:" && !pathBad.has(m.id));
+const pathReady = m => !!(m && m.linkedFolder && !m.remote && Array.isArray(m.pagePaths) && m.pagePaths.length && location.protocol === "file:" && !pathBad.has(m.id));
 function fileUrl(p, baseRaw) {
   const segs = p.split("/").filter(Boolean);
   const base = normBase(baseRaw);
@@ -538,14 +713,14 @@ async function linkFolderFiles(fileList) {
     let m = g.m;
     if (!m) {
       const coverFile = arr.find(f => !isVideo(f));
-      const cover = coverFile ? typed(coverFile) : ((await videoFrame(typed(arr[0]))) || await placeholderCover());
+      const cover = coverFile ? await real(typed(coverFile)) : ((await videoFrame(typed(arr[0]))) || await placeholderCover());
       const modified = arr.reduce((mx, f) => Math.max(mx, f.lastModified || 0), 0) || Date.now();
       m = ensureMeta({id:folderId(g.source, g.title), title:g.title, source:g.source || "", cover, pageCount:arr.length, lastPage:0, added:Date.now(), date:modified, customCover:false});
       created++;
     }
     if (g.m && m.coverPending) {   // entry restored from a tags backup: it only has a blank cover so far
       const cf = arr.find(f => !isVideo(f));
-      m.cover = cf ? typed(cf) : ((await videoFrame(typed(arr[0]))) || m.cover);
+      m.cover = cf ? await real(typed(cf)) : ((await videoFrame(typed(arr[0]))) || m.cover);
       delete m.coverPending;
     }
     linkedFiles.set(m.id, arr);
@@ -554,6 +729,7 @@ async function linkFolderFiles(fileList) {
     const tl = m.title.toLowerCase(), idl = m.id.split("/").pop();
     if (filesNested(arr, idl) || filesNested(arr, tl)) m.nested = true; else delete m.nested;
     m.pagePaths = arr.map(pathOf);
+    if (arr[0] && arr[0].drive) m.remote = "drive"; else if (arr[0] && arr[0].server) m.remote = "server"; else delete m.remote;
     m.lastPage = Math.max(0, Math.min(m.lastPage || 0, arr.length - 1));
     // The page files stay in the source folder; any copies stored earlier are dropped.
     const tx = db.transaction(["manga","pages"], "readwrite");
@@ -734,7 +910,7 @@ $("#importBtn").addEventListener("keydown", e => { if (e.key === "Enter" || e.ke
    One record per line, but the whole file is still valid JSON:
    {"format":...,"manga":[ <one manga per line> ],"pages":[ <one page per line, base64> ]}
    so huge libraries can be written and read as a stream. */
-const META_KEYS = ["nested","source","artist","group","type","language","series","seriesNumber","characters","tags","date","customCover","reversed","linkedFolder","pagePaths"];
+const META_KEYS = ["remote","nested","source","artist","group","type","language","series","seriesNumber","characters","tags","date","customCover","reversed","linkedFolder","pagePaths"];
 const pickMeta = m => { const o = {}; for (const k of META_KEYS) if (m[k] !== undefined) o[k] = m[k]; return o; };
 const blobToB64 = blob => new Promise((res, rej) => {
   const r = new FileReader();
@@ -942,7 +1118,8 @@ function h(tag, attrs = {}, ...kids) {
   return e;
 }
 const NONE = "\u0001none";
-let library = [], coverUrls = [], activeSource = "", libScroll = 0;
+let library = [], coverUrls = [], activeSource = "", libScroll = 0, coverIO = null, shelfPage = 0, shelfKey = "", shelfPer = 48;
+try { const v = parseInt(localStorage.getItem("manga-shelf-perpage"), 10); if (v >= 1 && v <= 500) shelfPer = v; } catch (_) {}
 try { activeSource = localStorage.getItem("manga-source") || ""; } catch (_) {}
 const searchEl = $("#search"), sortEl = $("#sort");
 try { sortEl.value = localStorage.getItem("manga-sort") || "added"; } catch (_) {}
@@ -965,6 +1142,17 @@ const SORTS = {
   series: (a, b) => (!a.series - !b.series) || collator.compare(a.series, b.series) || collator.compare(a.seriesNumber, b.seriesNumber) || collator.compare(a.title, b.title)
 };
 
+function pagerInto(nav, pages, curPage, go) {
+  nav.replaceChildren(); nav.hidden = pages <= 1;
+  if (pages <= 1) return;
+  const btn = (label, p, on, off) => h("button", {class:"pg" + (on ? " on" : ""), type:"button", disabled:off ? "" : false, onclick:() => go(p)}, label);
+  const nums = new Set([0, pages - 1]);
+  for (let k = curPage - 2; k <= curPage + 2; k++) if (k >= 0 && k < pages) nums.add(k);
+  nav.append(btn("‹", curPage - 1, false, curPage === 0));
+  let prev = -1;
+  [...nums].sort((a, b) => a - b).forEach(k => { if (prev >= 0 && k - prev > 1) nav.append(h("span", {class:"na"}, "…")); nav.append(btn(String(k + 1), k, k === curPage, false)); prev = k; });
+  nav.append(btn("›", curPage + 1, false, curPage >= pages - 1));
+}
 async function render() {
   const db = await dbp;
   library = (await wrap(db.transaction("manga").objectStore("manga").getAll())).map(ensureMeta);
@@ -996,8 +1184,16 @@ function renderShelf() {
   let list = library.filter(m => activeSource === "" || (activeSource === NONE ? !m.source : m.source === activeSource));
   if (q) list = list.filter(m => haystack(m).includes(q));
   list.sort(SORTS[sortEl.value] || SORTS.added);
-  const filtered = list.length !== library.length;
-  $("#count").textContent = library.length ? (filtered ? list.length + " of " + library.length : library.length) + (library.length === 1 ? " title" : " titles") : "Nothing here yet";
+  const fk = q + "|" + activeSource + "|" + sortEl.value; if (fk !== shelfKey) { shelfKey = fk; shelfPage = 0; }   // a new search, tab or sort starts at page 1
+  const spages = Math.max(1, Math.ceil(list.length / shelfPer)); shelfPage = Math.max(0, Math.min(shelfPage, spages - 1));
+  const fullList = list; list = list.slice(shelfPage * shelfPer, (shelfPage + 1) * shelfPer);
+  const goShelf = p => { shelfPage = p; renderShelf(); $("#shelf").scrollIntoView({block:"start"}); };
+  pagerInto($("#shelfPagerTop"), spages, shelfPage, goShelf); pagerInto($("#shelfPagerBottom"), spages, shelfPage, goShelf);
+  if (coverIO) coverIO.disconnect();
+  const loadCover = im => { const u = URL.createObjectURL(im._m.cover); coverUrls.push(u); im.src = u; };
+  coverIO = "IntersectionObserver" in window ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { coverIO.unobserve(e.target); loadCover(e.target); } }, {rootMargin:"800px"}) : null;
+  const filtered = fullList.length !== library.length;
+  $("#count").textContent = library.length ? (filtered ? fullList.length + " of " + library.length : library.length) + (library.length === 1 ? " title" : " titles") + (spages > 1 ? " · page " + (shelfPage + 1) + " of " + spages : "") : "Nothing here yet";
   const shelf = $("#shelf");
 
   if (!library.length) {
@@ -1008,20 +1204,20 @@ function renderShelf() {
     });
     return;
   }
-  if (!list.length) { shelf.replaceChildren(h("div", {class:"empty"}, h("h2", {}, "No matches"), h("p", {}, "Nothing in this tab matches your search."))); return; }
+  if (!fullList.length) { shelf.replaceChildren(h("div", {class:"empty"}, h("h2", {}, "No matches"), h("p", {}, "Nothing in this tab matches your search."))); return; }
 
-  const needsRelink = list.some(isUnlinked);
+  const needsRelink = fullList.some(isUnlinked);
   if (needsRelink) shelf.append(h("div",{class:"empty"},
     h("h2",{},"Reconnect your manga folder"),
     h("p",{},"Firefox does not retain folder access after the page is closed. Your metadata and progress are safe; select the original parent folder again to reconnect the image files."),
-    h("button",{class:"btn",type:"button",onclick:()=>$("#linkPicker").click()},"Relink manga folder")));
+    h("button",{class:"btn",type:"button",onclick:()=>relinkAny(fullList.find(x => isUnlinked(x)))},"Relink manga folder")));
   const grid = h("div", {class:"grid"});
   for (const m of list) {
-    const url = URL.createObjectURL(m.cover); coverUrls.push(url);
     const item = h("div", {class:"item"});
     const cover = h("button", {class:"cover", title:"Open " + m.title});
     const bar = h("div", {class:"bar"}, h("i", {style:"width:" + Math.round(((m.lastPage + 1) / m.pageCount) * 100) + "%"}));
-    cover.append(h("img", {src:url, alt:m.title + " cover"}), bar);
+    const cim = h("img", {alt:m.title + " cover", decoding:"async"}); cim._m = m; coverIO ? coverIO.observe(cim) : loadCover(cim);
+    cover.append(cim, bar);
     cover.addEventListener("click", () => openDetail(m));
     const del = h("button", {class:"del"}, "Remove");
     del.addEventListener("click", async () => {
@@ -1074,7 +1270,7 @@ async function booruThumbBlob(f, kind) {
   try {
     const typed = f.slice(0, f.size, MIME[extOf(f.name)]);
     if (kind === "video") return await videoFrame(typed);
-    const bmp = await createImageBitmap(typed), sc = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(await real(typed)), sc = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
@@ -1163,7 +1359,7 @@ function gifFirstFrameEnd(b) {
 async function gifStill(f) {
   try { const b = await gifFirstFrame(f); if (b) return b; } catch (_) {}
   try {   // fallback: let the browser decode one frame
-    const bmp = await createImageBitmap(f.slice(0, f.size, "image/gif")), sc = Math.min(1, 420 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(await real(f.slice(0, f.size, "image/gif"))), sc = Math.min(1, 420 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
@@ -1262,7 +1458,7 @@ function renderBooru(resetPage) {
     const card = h("button", {class:"booru-card" + (booruSel.has(x.path) ? " picked" : ""), type:"button", title:x.path, onclick:() => openBooru(idx)},
       media, h("span", {class:"kind" + (missing ? " off" : "")}, missing ? "NOT CONNECTED" : x.kind === "gif" ? "GIF" : isV ? "VIDEO" : "IMG"),
       h("div", {class:"booru-meta"}, x.name + (x.folder ? " · " + x.folder : ""), x.meta.artist ? h("div", {}, x.meta.artist) : null, sizeInfo));
-    if (adminOn && x.f) {   // admin only: a box to tick files for deletion
+    if (adminOn && x.f && canEdit(x.f)) {   // admin only: a box to tick files for deletion
       const box = h("span", {class:"selbox" + (booruSel.has(x.path) ? " on" : ""), role:"checkbox", "aria-checked":String(booruSel.has(x.path)), "aria-label":"Select " + x.name + " for deletion", title:"Select for deletion"}, booruSel.has(x.path) ? "✓" : "");
       box.addEventListener("click", e => {
         e.preventDefault(); e.stopPropagation();
@@ -1283,6 +1479,7 @@ function renderBooru(resetPage) {
       try {
         if (missing) { if (x.meta.thumb) media.src = mk(x.meta.thumb); return; }
         if (isG) {
+          if (x.f.thumbUrl) { x.still = x.still || true; stillUrl = x.f.thumbUrl; media.src = hover ? (animUrl = animUrl || mk(blob())) : stillUrl; return; }
           if (x.still === undefined) { const r = await runJob(() => tk === booruToken ? gifStill(x.f) : undefined); if (r === undefined) { st.on = false; return; } x.still = r; }
           if (!st.on || tk !== booruToken) return;
           if (x.still) { stillUrl = mk(x.still); media.src = hover ? (animUrl = mk(blob())) : stillUrl; }
@@ -1291,7 +1488,7 @@ function renderBooru(resetPage) {
           if (x.poster === undefined) { const r = await runJob(() => tk === booruToken ? videoFrame(blob()) : undefined); if (r === undefined) { st.on = false; return; } x.poster = r || null; }
           if (!st.on || tk !== booruToken) return;
           if (x.poster) media.poster = mk(x.poster); else { media.preload = "metadata"; media.src = mk(blob()) + "#t=0.1"; }
-        } else media.src = mk(blob());
+        } else media.src = x.f.thumbUrl || mk(blob());
       } catch (_) { st.on = false; }
     };
     const unload = () => {
@@ -1384,7 +1581,14 @@ function openBooru(idx) {
   } else {
     lbUrl = URL.createObjectURL(x.f.slice(0, x.f.size, MIME[extOf(x.name)]));
     if (x.kind === "video") { im.hidden = true; im.removeAttribute("src"); vd.hidden = false; vd.src = lbUrl; vd.play().catch(() => {}); }
-    else { stopVideo(); im.hidden = false; im.src = lbUrl; im.alt = x.name; }
+    else {
+      stopVideo(); im.hidden = false; im.alt = x.name;
+      if (x.f.drive) {
+        im.removeAttribute("src");
+        real(x.f.slice(0, x.f.size, MIME[extOf(x.name)])).then(b => { if (booruShown[booruIdx] !== x) return; lbUrl = URL.createObjectURL(b); im.src = lbUrl; })
+          .catch(() => { if (booruShown[booruIdx] === x) { im.src = "https://drive.google.com/thumbnail?id=" + x.f.drive.id + "&sz=w2000"; toast("Google Drive is busy — showing a smaller copy."); } });
+      } else im.src = lbUrl;
+    }
     $("#booruCaption").textContent = x.path + " · " + fmtSize(x.f.size) + " · " + (idx + 1) + " / " + booruShown.length;
   }
   renderBooruInfo();
@@ -1481,12 +1685,13 @@ function probeMedia(url, isVid) {
 const needLocal = () => { if (location.protocol === "file:") return false; toast("Auto-link needs this page opened as a local file (file://). Use the folder picker buttons instead."); return true; };
 
 async function autoLinkManga() {
+  if (SERVER) { await srvConnect("manga"); return; }
   if (FSA) {   // Chrome / Edge: a saved folder handle reconnects without the file explorer
     const files = await adminReconnect("manga");
     if (files && files.length) { await linkFolderFiles(files); return; }
   }
   if (needLocal()) return;
-  const cands = library.filter(m => m.linkedFolder && Array.isArray(m.pagePaths) && m.pagePaths.length);
+  const cands = library.filter(m => m.linkedFolder && !m.remote && Array.isArray(m.pagePaths) && m.pagePaths.length);
   if (!cands.length) { toast("No linked manga yet. Use “Link manga folder” once so the page addresses are saved."); return; }
   pathBad.clear(); toast("Checking " + cands.length + " manga…");
   const bad = []; let ok = 0, next = 0;
@@ -1531,6 +1736,22 @@ $("#layoutSel").addEventListener("change", () => {
   try { localStorage.setItem("manga-layout", layoutPref); } catch (_) {}
 });
 
+$("#shelfPerInp").value = shelfPer;
+$("#shelfPerInp").addEventListener("change", () => {
+  const v = Math.max(1, Math.min(500, parseInt($("#shelfPerInp").value, 10) || 48));
+  shelfPer = v; $("#shelfPerInp").value = v; shelfPage = 0;
+  try { localStorage.setItem("manga-shelf-perpage", String(v)); } catch (_) {}
+  renderShelf();
+});
+let coversPref = "crop";
+try { coversPref = localStorage.getItem("manga-covers") === "full" ? "full" : "crop"; } catch (_) {}
+const applyCovers = v => { document.documentElement.dataset.covers = v; };
+applyCovers(coversPref); $("#coverSel").value = coversPref;
+$("#coverSel").addEventListener("change", () => {
+  coversPref = $("#coverSel").value; applyCovers(coversPref);
+  try { localStorage.setItem("manga-covers", coversPref); } catch (_) {}
+});
+
 /* ── Admin mode: rename / delete / add linked files through the File System Access API (Chrome and Edge only) ── */
 const FSA = typeof window.showDirectoryPicker === "function";
 let adminOn = false;
@@ -1539,7 +1760,7 @@ const tagFile = (f, dir, handle, path) => {
   Object.defineProperty(f, "webkitRelativePath", {value:path, configurable:true});
   f.handle = handle; f.directoryHandle = dir; return f;
 };
-const canEdit = f => !!(adminOn && f && f.handle && f.directoryHandle);
+const canEdit = f => !!(adminOn && f && ((f.handle && f.directoryHandle) || f.server));
 async function scanDirHandle(dir, prefix, out) {
   const entries = [];
   for await (const [name, entry] of dir.entries()) entries.push([name, entry]);
@@ -1591,6 +1812,10 @@ const cleanName = (input, oldName) => {
   return n;
 };
 async function adminRename(f, newName) {
+  if (f.server) {
+    await srvPost("rename", {root:f.server.root, path:f.server.path, newName});
+    return mkRemote(f.server.root, f.server.path.slice(0, f.server.path.lastIndexOf("/") + 1) + newName, f.size, f.lastModified);
+  }
   const dir = f.directoryHandle, fh = f.handle;
   if (!(await ensureWrite(dir))) throw new Error("Write permission was not granted.");
   if (await fileExists(dir, newName)) throw new Error("A file named “" + newName + "” already exists.");
@@ -1607,6 +1832,7 @@ async function adminRename(f, newName) {
   return tagFile(await nh.getFile(), dir, nh, path);
 }
 async function adminDelete(f) {
+  if (f.server) { await srvPost("delete", {root:f.server.root, path:f.server.path}); return; }
   if (!(await ensureWrite(f.directoryHandle))) throw new Error("Write permission was not granted.");
   await f.directoryHandle.removeEntry(f.name);
 }
@@ -1639,12 +1865,12 @@ function refreshAdminViews() {   // admin-only details (sizes, selection boxes) 
 }
 function toggleAdmin() {
   if (adminOn) { adminOn = false; updateAdminUI(); refreshAdminViews(); toast("Admin mode off."); return; }
-  if (!FSA) { toast("Admin mode needs the File System Access API, which Firefox doesn’t support. Open this page in Chrome or Edge."); return; }
+  if (!FSA && !SERVER) { toast("Admin mode needs the File System Access API, which Firefox doesn’t support. Open this page in Chrome or Edge."); return; }
   $("#adminPass").value = ""; $("#adminDlg").showModal(); $("#adminPass").focus();
 }
 function adminUnlock() {
   if ($("#adminPass").value !== WIPE_PASSWORD) { toast("Incorrect password."); $("#adminPass").value = ""; $("#adminPass").focus(); return; }
-  $("#adminDlg").close(); adminOn = true; updateAdminUI(); refreshAdminViews();
+  $("#adminDlg").close(); serverPw = $("#adminPass").value; adminOn = true; updateAdminUI(); refreshAdminViews();
   toast("Admin mode on. Use “Admin: open folder” to give this page write access to a folder.");
 }
 $("#adminGo").addEventListener("click", adminUnlock);
@@ -1805,6 +2031,7 @@ let dm = null, thumbPage = 0, thumbToken = 0, detailCoverUrl = null, relUrls = [
 const actualIndex = (m, d) => m.reversed ? m.pageCount - 1 - d : d;
 const thumbUrls = new Map();
 const THUMBS_PER_PAGE = 36;
+let thumbIO = null;
 
 function openDetail(m) {
   if (!$("#libraryView").hidden) libScroll = window.scrollY;
@@ -1912,6 +2139,7 @@ function renderForm() {
 
 // Small thumbnails so a folder with hundreds of big pages stays light.
 async function makeThumb(blob) {
+  blob = await real(blob);
   if (blob.type.startsWith("video/")) { const b = await videoFrame(blob); return b ? URL.createObjectURL(b) : null; }
   let bmp;
   try { bmp = await createImageBitmap(blob, {resizeWidth:260, resizeQuality:"medium"}); }
@@ -1927,6 +2155,7 @@ async function getThumb(m, i) {
   if (thumbUrls.has(i)) return thumbUrls.get(i);
   let blob;
   const linked = linkedFile(m,i);
+  if (linked && linked.thumbUrl) { thumbUrls.set(i, linked.thumbUrl); return linked.thumbUrl; }
   if (linked) blob = linked.slice(0,linked.size,MIME[extOf(linked.name)]);
   else if (m.linkedFolder) {   // saved-path mode: let the <img> load the file address directly
     if (!pathReady(m) || isVideoName(m.pagePaths[i])) return null;
@@ -1956,7 +2185,7 @@ async function renderThumbs() {
     grid.append(h("div", {class:"empty", style:"grid-column:1/-1;margin:16px auto"},
       h("h2", {}, "Folder not connected"),
       h("p", {}, "This manga reads its pages from your original folder, and Firefox forgets folder access when the page closes. Pick the parent folder (or this manga’s folder) again, or save the folder’s location in Settings (works when this page is opened as a local file)."),
-      h("button", {class:"btn", type:"button", onclick:() => $("#linkPicker").click()}, "Link manga folder")));
+      h("button", {class:"btn", type:"button", onclick:() => relinkAny(m)}, m.remote === "drive" ? "Reconnect Google Drive" : m.remote === "server" ? "Reconnect PC server" : "Link manga folder")));
     return;
   }
   for (let i = start; i < end; i++) {
@@ -1966,15 +2195,16 @@ async function renderThumbs() {
     cells.push([actualIndex(m, i), im]);
   }
   renderPager(pages);
-  let next = 0;
-  const worker = async () => {
-    while (token === thumbToken) {
-      const k = next++; if (k >= cells.length) return;
-      const [i, im] = cells[k];
-      try { const url = await getThumb(m, i); if (url && token === thumbToken) im.src = url; } catch (_) {}
-    }
+  if (thumbIO) thumbIO.disconnect();
+  const load = async im => {
+    const [i] = cellOf.get(im);
+    try { const url = await getThumb(m, i); if (url && token === thumbToken) im.src = url; } catch (_) {}
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  const cellOf = new Map(cells.map(c => [c[1], [c[0]]]));
+  if ("IntersectionObserver" in window) {   // thumbnails load only when they are about to be seen
+    thumbIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { thumbIO.unobserve(e.target); load(e.target); } }, {rootMargin:"400px"});
+    cells.forEach(c => thumbIO.observe(c[1]));
+  } else cells.forEach(c => load(c[1]));
 }
 function renderPager(pages) {
   const nav = $("#pager"); nav.replaceChildren();
@@ -2005,7 +2235,7 @@ function refreshDetailCover() {
 async function setCoverFromPage(m, idx, custom) {
   let blob;
   const f = linkedFile(m,idx);
-  if (f) blob = f.slice(0,f.size,MIME[extOf(f.name)]);
+  if (f) blob = await real(f.slice(0,f.size,MIME[extOf(f.name)]));
   else if (m.linkedFolder) throw new Error("Pick the folder with “Link manga folder” to change the cover (a saved path isn’t enough).");
   else {
     const db = await dbp;
@@ -2202,7 +2432,7 @@ async function go(i) {
   const token = ++navToken;
   let blob = null, url = null, isVid = false, fromPath = false;
   const sourceFile = linkedFile(cur,actualIndex(cur,i));
-  if (sourceFile) blob = sourceFile.slice(0,sourceFile.size,MIME[extOf(sourceFile.name)]);
+  if (sourceFile) { blob = sourceFile.slice(0,sourceFile.size,MIME[extOf(sourceFile.name)]); const pc = pfCache.get(cur.id + ":" + actualIndex(cur, i)); if (blob.remoteUrl && pc) blob = pc; }
   else if (cur.linkedFolder) {
     if (!pathReady(cur)) { toast("Link the manga folder again first."); return; }
     url = pathUrl(cur, actualIndex(cur, i)); fromPath = true;
@@ -2212,6 +2442,11 @@ async function go(i) {
     const rec = await wrap(db.transaction("pages").objectStore("pages").get([cur.id, actualIndex(cur, i)]));
     if (!rec) { toast("Page " + (i + 1) + " could not be found. Try linking the folder again."); return; }
     blob = rec.blob;
+  }
+  if (blob && blob.remoteUrl && sourceFile && sourceFile.drive && String(blob.type).startsWith("image/")) {
+    $("#rpos").textContent = (i + 1) + " / " + cur.pageCount + " · loading…";
+    try { blob = await real(blob); }
+    catch (_) { if (token !== navToken) return; url = "https://drive.google.com/thumbnail?id=" + sourceFile.drive.id + "&sz=w2000"; blob = null; toast("Google Drive is busy — showing a smaller copy of this page."); }
   }
   if (token !== navToken || (!blob && !url)) return;
   if (blob) { url = URL.createObjectURL(blob); isVid = blob.type.startsWith("video/"); }
@@ -2225,16 +2460,36 @@ async function go(i) {
     video.onloadedmetadata = null; video.pause(); video.hidden = true; video.removeAttribute("src"); video.load();
     img.hidden = false; page = img;
     img.onerror = fromPath ? notePathFail : null;
-    img.onload = resetZoom; img.src = url; img.alt = "Page " + (i + 1);
+    img.onload = () => { resetZoom(); prefetchAround(i); }; img.src = url; img.alt = "Page " + (i + 1);
   }
   resetZoom();
   if (pageUrl) URL.revokeObjectURL(pageUrl);
   pageUrl = url;
   cur.lastPage = i;
   $("#rpos").textContent = (i + 1) + " / " + cur.pageCount;
-  const d = await dbp; d.transaction("manga", "readwrite").objectStore("manga").put(cur);
+  saveProgressSoon(cur);
 }
+const pfCache = new Map(), pfBusy = new Set();   // pages fetched ahead of time from the PC server / Drive
+function prefetchAround(i) {
+  const m = cur; if (!m) return;
+  const want = [i + 1, i + 2, i - 1].filter(k => k >= 0 && k < m.pageCount), keep = new Set([i, ...want].map(k => m.id + ":" + actualIndex(m, k)));
+  for (const k of [...pfCache.keys()]) if (!keep.has(k)) pfCache.delete(k);
+  for (const k of want) {
+    const ai = actualIndex(m, k), key = m.id + ":" + ai, pf = linkedFile(m, ai);
+    if (!pf || !pf.remoteUrl || isVideo(pf) || pfCache.has(key) || pfBusy.has(key)) continue;
+    pfBusy.add(key);
+    limited(() => fetchBlobRetry(pf.remoteUrl, 3)).then(b => { if (cur === m) pfCache.set(key, b.slice(0, b.size, MIME[extOf(pf.name)])); }).catch(() => {}).finally(() => pfBusy.delete(key));
+  }
+}
+let progT = 0, progM = null;   // reading progress is written once the page turning pauses, not on every page
+function saveProgressSoon(m) { progM = m; clearTimeout(progT); progT = setTimeout(flushProgress, 700); }
+async function flushProgress() {
+  clearTimeout(progT); const m = progM; progM = null; if (!m) return;
+  try { const d = await dbp; d.transaction("manga", "readwrite").objectStore("manga").put(m); } catch (_) {}
+}
+addEventListener("pagehide", flushProgress); document.addEventListener("visibilitychange", () => { if (document.hidden) flushProgress(); });
 function closeReader() {
+  flushProgress(); pfCache.clear();
   $("#reader").hidden = true; document.body.style.overflow = "";
   img.removeAttribute("src"); video.pause(); video.removeAttribute("src"); video.load();
   if (pageUrl) { URL.revokeObjectURL(pageUrl); pageUrl = null; }
@@ -2519,6 +2774,25 @@ function importSettings(st) {
   } catch (err) { console.error(err); }
 }
 
+(async () => {
+  if (!/^https?:$/.test(location.protocol)) return;
+  try {
+    const r = await fetch("/api/info", {cache:"no-store"}); const j = r.ok ? await r.json() : null;
+    if (!j || j.app !== "manga-server") return;
+    SERVER = j;
+    if (j.roots.manga) { $("#srvMangaBtn").hidden = false; $("#srvMangaBtn").addEventListener("click", () => srvConnect("manga")); }
+    if (j.roots.booru) { $("#srvBooruBtn").hidden = false; $("#srvBooruBtn").addEventListener("click", () => srvConnect("booru")); }
+    if (j.roots.manga) { await render(); await srvConnect("manga", true); }
+  } catch (_) {}
+})();
+(async () => {
+  await sleep(600);   // lets the PC-server check finish first
+  if (SERVER || !driveKey()) return;
+  const links = driveSaved().filter(x => x.role === "manga");
+  if (!links.length) return;
+  await render();
+  for (const x of links) await driveConnect("manga", x.link, true);
+})();
 render().catch(err => { console.error(err); $("#count").textContent = "Storage is unavailable in this browser."; });
 </script>
 </body>
